@@ -1,0 +1,158 @@
+CLASSE 1: Território
+Representa um território no mapa, com seus exércitos e dono.
+
+  {constructor(name, owner, armies) {
+        this.name = name;
+        this.owner = owner; // string (nome do jogador ou ID)
+        this.armies = armies; // número de exércitos}
+
+// Método para adicionar/subtrair exércitos (reforço/perda)
+ 
+updateArmies(amount) {
+        this.armies += amount;
+        if (this.armies < 0) this.armies = 0;
+        return this.armies;
+
+* CLASSE 2: Game
+ * Gerencia o estado geral do jogo, jogadores e turnos.
+
+class Game {
+    constructor(players, territories) {
+        this.players = players; // Array de IDs ou Nomes
+        this.territories = territories; // Array de objetos Territory
+        this.turnIndex = 0;
+        this.currentState = "DISTRIBUICAO"; // DISTRIBUICAO, ATAQUE, MOVIMENTACAO
+    }
+// Método para avançar para o próximo jogador
+
+nextTurn() {
+        this.turnIndex = (this.turnIndex + 1) % this.players.length;
+        this.currentState = "ATAQUE"; // Reinicia a fase principal
+        return this.players[this.turnIndex];
+
+// Método para iniciar o jogo (configurações iniciais)
+    initialize() {
+        console.log("Jogo War Inicializado!");
+        console.log(`Primeiro Jogador: ${this.players[this.turnIndex]}`);
+        // Logica de distribuição inicial de exércitos aqui...
+    }
+}  
+
+Lógica de Batalha (Funções Estruturadas)
+
+/**
+ * FUNÇÃO PURA: Simula a rolagem de um dado D6.
+ * @returns {number} Um valor entre 1 e 6.
+ */
+
+function rollDie() {
+    return Math.floor(Math.random() * 6) + 1;
+}
+
+/**
+ * FUNÇÃO PURA: Simula a rolagem de N dados e retorna os resultados em ordem decrescente.
+ * @param {number} numDice O número de dados a serem rolados (máx 3 para ataque, máx 3 para defesa).
+ * @returns {number[]} Array de resultados ordenados decrescentemente.
+ */
+
+function rollDice(numDice) {
+    let results = [];
+    for (let i = 0; i < numDice; i++) {
+        results.push(rollDie());
+    }
+
+    // O War compara os maiores dados primeiro
+    return results.sort((a, b) => b - a);
+}
+
+B. Função Principal de Combate
+
+FUNÇÃO PURA: Executa a comparação dos dados e calcula as perdas.
+ * O War compara o maior dado do atacante com o maior do defensor, e assim por diante.
+ 
+  @param {number[]} attackRolls Dados do atacante (ordenados decrescentmente).
+  @param {number[]} defenseRolls Dados do defensor (ordenados decrescentemente).
+  @returns {{attackerLosses: number, defenderLosses: number}} Objeto com as perdas de cada lado.
+ /
+function resolveCombat(attackRolls, defenseRolls) {
+    let attackerLosses = 0;
+    let defenderLosses = 0;
+
+    // Determina quantos pares de dados serão comparados
+    // O número de comparações é limitado pelo menor número de dados rolados (máx 3 vs máx 3)
+    const comparisons = Math.min(attackRolls.length, defenseRolls.length);
+
+    for (let i = 0; i < comparisons; i++) {
+        const attackerDie = attackRolls[i];
+        const defenderDie = defenseRolls[i];
+
+        // Regra do War: O dado maior vence. Em caso de empate, o defensor vence.
+        if (attackerDie > defenderDie) {
+            defenderLosses++; // Atacante ganha, defensor perde 1 exército
+        } else {
+            attackerLosses++; // Defensor ganha (ou empata), atacante perde 1 exército
+        }
+    }
+
+    return { attackerLosses, defenderLosses };
+}
+
+Montagem da Lógica de Ataque 
+
+FUNÇÃO DE AÇÃO: Simula o ataque entre dois territórios.
+ * IMPORTANTE: Esta função MODIFICA (mutates) os objetos Territory.
+ * @param {Territory} attackingTerritory O território atacante.
+ * @param {Territory} defendingTerritory O território defensor.
+ * @param {number} attackingArmies Exércitos que o atacante usará (máx 3).
+ * @param {number} defendingArmies Exércitos que o defensor usará (máx 1 ou 2).
+ */
+function performAttack(attackingTerritory, defendingTerritory, attackingArmies, defendingArmies) {
+    // 1. Limitar o número de dados conforme as regras do War
+    const numAttackDice = Math.min(3, attackingArmies - 1); // Sempre precisa deixar 1 no território
+    const numDefenseDice = Math.min(3, defendingArmies);
+
+    if (numAttackDice < 1) {
+        console.log("Ataque inválido: Mínimo de 2 exércitos no território atacante.");
+        return;
+    }
+
+    // 2. Rolagem de Dados
+    const attackRolls = rollDice(numAttackDice);
+    const defenseRolls = rollDice(numDefenseDice);
+    
+    // 3. Resolução do Combate (Função Pura)
+    const { attackerLosses, defenderLosses } = resolveCombat(attackRolls, defenseRolls);
+
+    // 4. Aplicação das Perdas (Modificação dos Objetos)
+    attackingTerritory.updateArmies(-attackerLosses);
+    defendingTerritory.updateArmies(-defenderLosses);
+
+    console.log(`--- BATALHA: ${attackingTerritory.name} vs ${defendingTerritory.name} ---`);
+    console.log(`Dados Atacante (${numAttackDice}): ${attackRolls}`);
+    console.log(`Dados Defensor (${numDefenseDice}): ${defenseRolls}`);
+    console.log(`Perdas: Atacante perde ${attackerLosses}, Defensor perde ${defenderLosses}.`);
+    console.log(`Exércitos restantes: ${attackingTerritory.name}: ${attackingTerritory.armies} | ${defendingTerritory.name}: ${defendingTerritory.armies}`);
+
+    // 5. Verificação de Conquista
+    if (defendingTerritory.armies === 0) {
+        console.log(`Vitória! ${attackingTerritory.owner} CONQUISTOU ${defendingTerritory.name}!`);
+        defendingTerritory.owner = attackingTerritory.owner;
+        // Lógica de movimentação pós-conquista (não implementada aqui)
+    }
+}
+
+Exemplo de Uso
+
+// Criação das instâncias
+const brasil = new Territory("Brasil", "Jogador A", 5);
+const argentina = new Territory("Argentina", "Jogador B", 3);
+
+// Simulação de ataque (Brasil ataca Argentina)
+// Atacante usa 3 exércitos para rolar 3 dados (deixando 2 para trás)
+// Defensor usa 3 exércitos para rolar 3 dados
+performAttack(brasil, argentina, 3, 3);
+
+// Outro ataque, se ainda houver exércitos
+if (brasil.armies > 1 && argentina.armies > 0) {
+    performAttack(brasil, argentina, 3, 1); // Brasil ataca usando 3 exércitos vs 1 exército de defesa
+}
